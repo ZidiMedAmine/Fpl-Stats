@@ -84,6 +84,24 @@
   </div>
 
   <div *ngIf="activeChart === 'total'">
+    <div class="weekly-summary-row">
+      <div class="weekly-stat">
+        <span class="weekly-stat-value avg-above">{{ gwsAboveAverage }}</span>
+        <span class="weekly-stat-label">GWs above avg</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value avg-below">{{ gwsBelowAverage }}</span>
+        <span class="weekly-stat-label">GWs below avg</span>
+      </div>
+      <div class="weekly-stat" *ngIf="gwsEqualToAverage > 0">
+        <span class="weekly-stat-value">{{ gwsEqualToAverage }}</span>
+        <span class="weekly-stat-label">GWs equal to avg</span>
+      </div>
+      <div class="weekly-stat" *ngIf="longestStreakAboveAverage > 1">
+        <span class="weekly-stat-value">{{ longestStreakAboveAverage }}</span>
+        <span class="weekly-stat-label">Best above-avg streak</span>
+      </div>
+    </div>
     <div class="doughnut-title">Total GW Points</div>
     <div class="chart-container">
       <canvas baseChart [data]="totalPointsChart" [options]="lineOptions" [type]="'line'"></canvas>
@@ -92,6 +110,38 @@
 
   <div *ngIf="activeChart === 'rank'" class="bench-section">
     <div class="weekly-summary-row">
+      <ng-container *ngIf="rankMode === 'overall'">
+        <div class="weekly-stat">
+          <span class="weekly-stat-value avg-above">#{{ bestOverallRank | number }}</span>
+          <span class="weekly-stat-label">Peak rank · GW{{ bestOverallRankGw }}</span>
+        </div>
+        <div class="weekly-stat">
+          <span class="weekly-stat-value avg-above">{{ gwsRankClimbed }}</span>
+          <span class="weekly-stat-label">GWs climbed</span>
+        </div>
+        <div class="weekly-stat">
+          <span class="weekly-stat-value avg-below">{{ gwsRankDropped }}</span>
+          <span class="weekly-stat-label">GWs dropped</span>
+        </div>
+        <div class="weekly-stat" *ngIf="longestClimbingStreak > 1">
+          <span class="weekly-stat-value avg-above">{{ longestClimbingStreak }}</span>
+          <span class="weekly-stat-label">Longest climb streak</span>
+        </div>
+      </ng-container>
+      <ng-container *ngIf="rankMode === 'gw'">
+        <div class="weekly-stat">
+          <span class="weekly-stat-value avg-above">#{{ bestGwRank | number }}</span>
+          <span class="weekly-stat-label">Best GW rank · GW{{ bestGwRankGw }}</span>
+        </div>
+        <div class="weekly-stat">
+          <span class="weekly-stat-value">#{{ averageGwRank | number }}</span>
+          <span class="weekly-stat-label">Avg GW rank</span>
+        </div>
+        <div class="weekly-stat" *ngIf="gwsInTopHundredK > 0">
+          <span class="weekly-stat-value avg-above">{{ gwsInTopHundredK }}</span>
+          <span class="weekly-stat-label">GWs in top 100k</span>
+        </div>
+      </ng-container>
       <div class="weekly-toggle-wrap">
         <button class="chart-tab" [class.active]="rankMode === 'overall'" (click)="rankMode !== 'overall' && toggleRankMode()">Overall Rank</button>
         <button class="chart-tab" [class.active]="rankMode === 'gw'" (click)="rankMode !== 'gw' && toggleRankMode()">Per GW</button>
@@ -105,6 +155,24 @@
   </div>
 
   <div *ngIf="activeChart === 'captain'">
+    <div class="weekly-summary-row">
+      <div class="weekly-stat">
+        <span class="weekly-stat-value">{{ totalCaptainPoints }}</span>
+        <span class="weekly-stat-label">Total captain pts</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value">{{ avgCaptainPointsPerGw }}</span>
+        <span class="weekly-stat-label">Avg per GW</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value avg-above">{{ bestCaptainHaul }}</span>
+        <span class="weekly-stat-label">Best haul · GW{{ bestCaptainHaulGw }} · {{ bestCaptainHaulName }}</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value" [class.avg-below]="captainBlanks > 0">{{ captainBlanks }}</span>
+        <span class="weekly-stat-label">Blanks</span>
+      </div>
+    </div>
     <div class="doughnut-title">Captain Points</div>
     <div class="chart-container">
       <canvas baseChart [data]="captainPointsChart" [options]="captainLineOptions" [type]="'line'"></canvas>
@@ -112,6 +180,24 @@
   </div>
 
   <div *ngIf="activeChart === 'teamValue'">
+    <div class="weekly-summary-row">
+      <div class="weekly-stat">
+        <span class="weekly-stat-value"
+              [class.avg-above]="teamValueGained > 0"
+              [class.avg-below]="teamValueGained < 0">
+          {{ teamValueGained > 0 ? '+' : '' }}£{{ teamValueGained | number:'1.1-1' }}m
+        </span>
+        <span class="weekly-stat-label">Value gained</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value avg-above">£{{ peakWealth | number:'1.1-1' }}m</span>
+        <span class="weekly-stat-label">Peak wealth · GW{{ peakWealthGw }}</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value">£{{ currentBank | number:'1.1-1' }}m</span>
+        <span class="weekly-stat-label">Current bank</span>
+      </div>
+    </div>
     <div class="doughnut-title">Team Value Over Time</div>
     <div class="chart-container">
       <canvas baseChart [data]="teamValueChart" [options]="teamValueOptions" [type]="'line'"></canvas>
@@ -206,7 +292,7 @@
           <span class="detail-bar-label">Defensive</span>
           <div class="detail-bar-track">
             <div class="detail-bar-fill detail-bar-fill--defensive" [style.width.%]="weeklyHoveredGW.total ? (weeklyHoveredGW.defensive / weeklyHoveredGW.total) * 100 : 0"></div>
-            <span class="detail-bar-inner">{{ weeklyHoveredGW.defensiveCount }}</span>
+            <span class="detail-bar-inner" matTooltip="Players with defensive contribution">{{ weeklyHoveredGW.defensiveCount }} players</span>
           </div>
           <span class="detail-bar-value">{{ weeklyHoveredGW.defensive }} pts</span>
         </div>
@@ -241,7 +327,7 @@
       </div>
       <div class="doughnut-card">
         <div class="doughnut-title">Efficiency by Position</div>
-        <canvas baseChart [data]="efficiencyByPositionChart" [options]="efficiencyByPositionOptions" [type]="'polarArea'"></canvas>
+        <canvas baseChart [data]="efficiencyByPositionChart" [options]="efficiencyByPositionOptions" [type]="'doughnut'"></canvas>
       </div>
     </div>
   </div>
@@ -296,15 +382,33 @@
     <div class="weekly-summary-row">
       <div class="weekly-stat">
         <span class="weekly-stat-value"
-              [class.transfer-negative]="transferImpact.totalSwapPointsLost < 0"
-              [class.transfer-positive]="transferImpact.totalSwapPointsLost > 0">
+              [class.avg-above]="transferImpact.totalSwapPointsLost > 0"
+              [class.avg-below]="transferImpact.totalSwapPointsLost < 0">
           {{ transferImpact.totalSwapPointsLost > 0 ? '+' : '' }}{{ transferImpact.totalSwapPointsLost }}
         </span>
         <span class="weekly-stat-label">Total swap impact</span>
       </div>
       <div class="weekly-stat">
-        <span class="weekly-stat-value transfer-negative">{{ transferImpact.totalHitPointsLost }}</span>
+        <span class="weekly-stat-value" [class.avg-below]="transferImpact.totalHitPointsLost !== 0">{{ transferImpact.totalHitPointsLost }}</span>
         <span class="weekly-stat-label">Total hit cost</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value" [class.avg-above]="bestTransferGwImpact > 0" [class.avg-below]="bestTransferGwImpact < 0">
+          {{ bestTransferGwImpact > 0 ? '+' : '' }}{{ bestTransferGwImpact }}
+        </span>
+        <span class="weekly-stat-label">Best transfer GW · GW{{ bestTransferGw }}</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value avg-below">{{ worstTransferGwImpact }}</span>
+        <span class="weekly-stat-label">Worst transfer GW · GW{{ worstTransferGw }}</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value">{{ totalTransfersMade }}</span>
+        <span class="weekly-stat-label">Transfers made</span>
+      </div>
+      <div class="weekly-stat">
+        <span class="weekly-stat-value" [class.avg-below]="hitGws > 0">{{ hitGws }}</span>
+        <span class="weekly-stat-label">Hit GWs</span>
       </div>
       <div class="weekly-toggle-wrap">
         <button class="chart-tab" [class.active]="transferMode === 'swaps'" (click)="transferMode !== 'swaps' && (transferMode = 'swaps')">From Swaps</button>

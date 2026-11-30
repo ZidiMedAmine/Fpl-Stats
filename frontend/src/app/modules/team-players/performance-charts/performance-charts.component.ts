@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, NgZone, O
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartDataset, Plugin, registerables, ScriptableLineSegmentContext } from 'chart.js';
 import ChartDataLabels, { Context } from 'chartjs-plugin-datalabels';
-import { GwFormationLoss, UserInfo } from '../../../core/models/UserInfo.model';
+import { GwFormationLoss, RankHistory, UserInfo } from '../../../core/models/UserInfo.model';
 import { Position } from '../../../core/models/player.model';
 import { TransferImpact } from '../../../core/models/transfer-impact.model';
 import { CHART_COLORS } from '../../../core/chart-colors.constants';
@@ -356,7 +356,7 @@ export class PerformanceChartsComponent implements OnChanges {
     cutout: '62%'
   };
 
-  efficiencyByPositionOptions: ChartConfiguration<'polarArea'>['options'] = {
+  efficiencyByPositionOptions: ChartConfiguration<'doughnut'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -397,7 +397,8 @@ export class PerformanceChartsComponent implements OnChanges {
         }
       }
     },
-    scales: { r: { ticks: { display: false }, grid: { color: CHART_COLORS.ui.gridLine } } }
+    elements: { arc: { borderWidth: 2, borderColor: CHART_COLORS.ui.white } },
+    cutout: '62%'
   };
 
   weeklyBarOptions: ChartConfiguration<'bar'>['options'];
@@ -431,7 +432,7 @@ export class PerformanceChartsComponent implements OnChanges {
       },
       datalabels: {
         display: true,
-        color: CHART_COLORS.ui.axisLabel,
+        color: CHART_COLORS.ui.white,
         font: { weight: 'bold', size: 11 },
         anchor: 'center',
         align: 'center',
@@ -487,7 +488,7 @@ export class PerformanceChartsComponent implements OnChanges {
       },
       datalabels: {
         display: true,
-        color: CHART_COLORS.ui.axisLabel,
+        color: CHART_COLORS.ui.white,
         font: { weight: 'bold', size: 11 },
         anchor: 'center',
         align: 'center',
@@ -504,7 +505,7 @@ export class PerformanceChartsComponent implements OnChanges {
   benchPointsChart: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
   pointsByPositionChart: ChartConfiguration<'doughnut'>['data'] = { labels: [], datasets: [] };
   investmentByPositionChart: ChartConfiguration<'doughnut'>['data'] = { labels: [], datasets: [] };
-  efficiencyByPositionChart: ChartConfiguration<'polarArea'>['data'] = { labels: [], datasets: [] };
+  efficiencyByPositionChart: ChartConfiguration<'doughnut'>['data'] = { labels: [], datasets: [] };
   weeklyOverviewChart: ChartConfiguration<'bar'>['data'] = { labels: [], datasets: [] };
   teamValueChart: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
   gwRankChart: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
@@ -534,6 +535,41 @@ export class PerformanceChartsComponent implements OnChanges {
   benchWastedWeeks = 0;
   bestGWScore = 0;
   bestGWNumber = 0;
+
+  gwsAboveAverage = 0;
+  gwsBelowAverage = 0;
+  gwsEqualToAverage = 0;
+  longestStreakAboveAverage = 0;
+
+  bestOverallRank = 0;
+  bestOverallRankGw = 0;
+  gwsRankClimbed = 0;
+  gwsRankDropped = 0;
+  longestClimbingStreak = 0;
+
+  bestGwRank = 0;
+  bestGwRankGw = 0;
+  averageGwRank = 0;
+  gwsInTopHundredK = 0;
+
+  totalCaptainPoints = 0;
+  avgCaptainPointsPerGw = 0;
+  bestCaptainHaul = 0;
+  bestCaptainHaulGw = 0;
+  bestCaptainHaulName = '';
+  captainBlanks = 0;
+
+  teamValueGained = 0;
+  peakWealth = 0;
+  peakWealthGw = 0;
+  currentBank = 0;
+
+  bestTransferGw = 0;
+  bestTransferGwImpact = 0;
+  worstTransferGw = 0;
+  worstTransferGwImpact = 0;
+  totalTransfersMade = 0;
+  hitGws = 0;
 
   weeklyGWData: WeeklyGWData[] = [];
   weeklyMode: 'gw' | 'cumulative' = 'gw';
@@ -691,6 +727,81 @@ export class PerformanceChartsComponent implements OnChanges {
         })
       }]
     };
+
+    this.computeOverallRankStats(history, overallRanks);
+    this.computeGwRankStats(history, gwRanks);
+  }
+
+  /**
+   * Computes overall rank summary stats: peak rank, GWs climbed/dropped,
+   * and the longest consecutive streak of rank improvement.
+   *
+   * @param history - The rank history entries from the user data.
+   * @param overallRanks - Pre-mapped array of overall rank values per GW.
+   */
+  private computeOverallRankStats(history: RankHistory[], overallRanks: number[]): void {
+    if (history.length === 0) return;
+
+    let bestRank = Infinity;
+    let bestRankGw = 0;
+    let climbed = 0;
+    let dropped = 0;
+    let currentStreak = 0;
+    let longestStreak = 0;
+
+    overallRanks.forEach((rank, index) => {
+      if (rank < bestRank) {
+        bestRank = rank;
+        bestRankGw = history[index].gameWeek;
+      }
+      if (index === 0) return;
+      if (rank < overallRanks[index - 1]) {
+        climbed++;
+        currentStreak++;
+        if (currentStreak > longestStreak) longestStreak = currentStreak;
+      } else if (rank > overallRanks[index - 1]) {
+        dropped++;
+        currentStreak = 0;
+      } else {
+        currentStreak = 0;
+      }
+    });
+
+    this.bestOverallRank = bestRank === Infinity ? 0 : bestRank;
+    this.bestOverallRankGw = bestRankGw;
+    this.gwsRankClimbed = climbed;
+    this.gwsRankDropped = dropped;
+    this.longestClimbingStreak = longestStreak;
+  }
+
+  /**
+   * Computes GW rank summary stats: best single-GW rank, average GW rank,
+   * and the number of gameweeks the user finished in the global top 100k.
+   *
+   * @param history - The rank history entries from the user data.
+   * @param gwRanks - Pre-mapped array of GW rank values per GW.
+   */
+  private computeGwRankStats(history: RankHistory[], gwRanks: number[]): void {
+    if (history.length === 0) return;
+
+    let bestRank = Infinity;
+    let bestRankGw = 0;
+    let rankSum = 0;
+    let topHundredKCount = 0;
+
+    gwRanks.forEach((rank, index) => {
+      if (rank < bestRank) {
+        bestRank = rank;
+        bestRankGw = history[index].gameWeek;
+      }
+      rankSum += rank;
+      if (rank <= 100_000) topHundredKCount++;
+    });
+
+    this.bestGwRank = bestRank === Infinity ? 0 : bestRank;
+    this.bestGwRankGw = bestRankGw;
+    this.averageGwRank = gwRanks.length > 0 ? Math.round(rankSum / gwRanks.length) : 0;
+    this.gwsInTopHundredK = topHundredKCount;
   }
 
   /**
@@ -710,7 +821,8 @@ export class PerformanceChartsComponent implements OnChanges {
 
     const labels = history.map(rank => `GW${rank.gameWeek}`);
     const teamValues = history.map(rank => rank.teamValue);
-    const totals     = history.map((rank, index) => +(teamValues[index] + rank.bank).toFixed(1));
+    // FPL API stores bank in tenths of millions (e.g. 6 = £0.6m) — divide by 10 to match teamValue unit
+    const totals     = history.map((rank, index) => +(teamValues[index] + rank.bank / 10).toFixed(1));
 
     this.teamValueChart = {
       labels,
@@ -738,6 +850,35 @@ export class PerformanceChartsComponent implements OnChanges {
         }
       ]
     };
+
+    this.computeTeamValueStats(history, teamValues, totals);
+  }
+
+  /**
+   * Computes team value summary stats: value gained since GW1,
+   * peak total wealth with the gameweek it occurred, and current bank balance.
+   *
+   * @param history - Filtered rank history entries that have team value and bank data.
+   * @param teamValues - Pre-mapped squad values per entry.
+   * @param totals - Pre-mapped total wealth (squad value + bank) per entry.
+   */
+  private computeTeamValueStats(history: RankHistory[], teamValues: number[], totals: number[]): void {
+    if (history.length === 0) return;
+
+    this.teamValueGained = +(teamValues[teamValues.length - 1] - teamValues[0]).toFixed(1);
+    this.currentBank = +(history[history.length - 1].bank / 10).toFixed(1);
+
+    let peakWealth = 0;
+    let peakWealthGw = 0;
+    totals.forEach((wealth, index) => {
+      if (wealth > peakWealth) {
+        peakWealth = wealth;
+        peakWealthGw = history[index].gameWeek;
+      }
+    });
+
+    this.peakWealth = peakWealth;
+    this.peakWealthGw = peakWealthGw;
   }
 
   /**
@@ -858,6 +999,80 @@ export class PerformanceChartsComponent implements OnChanges {
     this.totalBenchPoints = benchPoints.reduce((sum, value) => sum + value, 0);
     this.benchMode = 'gw';
     this.buildBenchChart();
+    this.computeVsAverageStats(totalPoints, averages);
+    this.computeCaptainStats(captainPoints, captainNamesByGw);
+  }
+
+  /**
+   * Counts how many gameweeks the user scored above, below, or equal to the GW average,
+   * and calculates the longest consecutive streak of gameweeks above the average.
+   *
+   * @param totalPoints - The user's total points per gameweek.
+   * @param averages - The GW average scores (null for gameweeks without data).
+   */
+  private computeVsAverageStats(totalPoints: number[], averages: (number | null)[]): void {
+    let above = 0;
+    let below = 0;
+    let equal = 0;
+    let currentStreak = 0;
+    let longestStreak = 0;
+
+    totalPoints.forEach((points, index) => {
+      const average = averages[index];
+      if (average === null) return;
+
+      if (points > average) {
+        above++;
+        currentStreak++;
+        if (currentStreak > longestStreak) longestStreak = currentStreak;
+      } else if (points < average) {
+        below++;
+        currentStreak = 0;
+      } else {
+        equal++;
+        currentStreak = 0;
+      }
+    });
+
+    this.gwsAboveAverage = above;
+    this.gwsBelowAverage = below;
+    this.gwsEqualToAverage = equal;
+    this.longestStreakAboveAverage = longestStreak;
+  }
+
+  /**
+   * Computes captain summary stats: total points, average per GW,
+   * best single-GW haul with the captain's name, and number of blanks.
+   * A blank is defined as a GW where the captain contributed ≤ 4 points
+   * (i.e. scored 0–2 actual points with a standard 2× multiplier).
+   *
+   * @param captainPoints - Captain point contributions per GW (actual points × multiplier).
+   * @param captainNames - Captain player name per GW index.
+   */
+  private computeCaptainStats(captainPoints: number[], captainNames: string[]): void {
+    const playedGws = captainPoints.filter(points => points > 0).length;
+    const total = captainPoints.reduce((sum, points) => sum + points, 0);
+
+    let bestHaul = 0;
+    let bestHaulGw = 0;
+    let bestHaulName = '';
+    let blanks = 0;
+
+    captainPoints.forEach((points, index) => {
+      if (points > bestHaul) {
+        bestHaul = points;
+        bestHaulGw = index + 1;
+        bestHaulName = captainNames[index] ?? '';
+      }
+      if (points <= 4) blanks++;
+    });
+
+    this.totalCaptainPoints = total;
+    this.avgCaptainPointsPerGw = playedGws > 0 ? Math.round(total / playedGws) : 0;
+    this.bestCaptainHaul = bestHaul;
+    this.bestCaptainHaulGw = bestHaulGw;
+    this.bestCaptainHaulName = bestHaulName.split(' ').pop() ?? bestHaulName;
+    this.captainBlanks = blanks;
   }
 
   /**
@@ -923,17 +1138,19 @@ export class PerformanceChartsComponent implements OnChanges {
 
         goals[index]   += performance.goalsScored * this.getGoalPoints(player.position);
         assists[index] += performance.assists * 3;
-        if (performance.cleanSheet) cleanSheets[index] += this.getCleanSheetPoints(player.position);
+        const cleanSheetPoints = performance.cleanSheet ? this.getCleanSheetPoints(player.position) : 0;
+        cleanSheets[index] += cleanSheetPoints;
         bonus[index]   += performance.bonusPoints;
         goalCount[index]   += performance.goalsScored;
         assistCount[index] += performance.assists;
-        if (performance.cleanSheet) cleanSheetCount[index]++;
+        if (cleanSheetPoints > 0) cleanSheetCount[index]++;
         if (performance.bonusPoints > 0) bonusCount[index]++;
 
         const threshold = this.getDefensiveContributionThreshold(player.position);
         if (threshold !== null && performance.defensiveContribution > 0) {
-          defensive[index]      += Math.floor(performance.defensiveContribution / threshold);
-          defensiveCount[index] += performance.defensiveContribution;
+          const dcPoints = Math.floor(performance.defensiveContribution / threshold) * 2;
+          defensive[index] += dcPoints;
+          if (dcPoints > 0) defensiveCount[index]++;
         }
       });
     });
@@ -1034,7 +1251,7 @@ export class PerformanceChartsComponent implements OnChanges {
   }
 
   /**
-   * Prepares points, squad investment, and efficiency breakdown doughnut/polar charts
+   * Prepares points, squad investment, and efficiency breakdown doughnut charts
    * grouped by player position.
    */
   preparePositionCharts(): void {
@@ -1187,6 +1404,37 @@ export class PerformanceChartsComponent implements OnChanges {
         borderRadius: 4
       }]
     };
+
+    this.computeTransferStats(gwData);
+  }
+
+  /**
+   * Computes transfer summary stats: best and worst single-GW swap impact,
+   * total number of individual transfers made, and number of GWs where a hit was taken.
+   *
+   * @param gwData - Per-gameweek transfer impact data.
+   */
+  private computeTransferStats(gwData: TransferImpact['perGameWeek']): void {
+    let bestImpact = -Infinity;
+    let bestGw = 0;
+    let worstImpact = Infinity;
+    let worstGw = 0;
+    let totalTransfers = 0;
+    let hitGws = 0;
+
+    gwData.forEach(gw => {
+      if (gw.swapImpact > bestImpact) { bestImpact = gw.swapImpact; bestGw = gw.gameWeek; }
+      if (gw.swapImpact < worstImpact) { worstImpact = gw.swapImpact; worstGw = gw.gameWeek; }
+      totalTransfers += gw.transfers.length;
+      if (gw.hitCost < 0) hitGws++;
+    });
+
+    this.bestTransferGwImpact = bestImpact === -Infinity ? 0 : bestImpact;
+    this.bestTransferGw = bestGw;
+    this.worstTransferGwImpact = worstImpact === Infinity ? 0 : worstImpact;
+    this.worstTransferGw = worstGw;
+    this.totalTransfersMade = totalTransfers;
+    this.hitGws = hitGws;
   }
 
   /**
@@ -1227,16 +1475,17 @@ export class PerformanceChartsComponent implements OnChanges {
   }
 
   /**
-   * Returns the defensive contribution point threshold for the given position.
-   * One point is awarded per N defensive contributions in a gameweek.
-   * Returns {@code null} for positions that do not earn defensive contribution points.
+   * Returns the defensive contribution threshold for awarding defensive points.
+   * FPL scoring: 2 points per 10 defensive contributions for DEF,
+   * 2 points per 12 defensive contributions for MID/FWD.
+   * Returns {@code null} for GKP, who do not earn defensive contribution points.
    *
    * @param position - The player's position string.
-   * @returns The threshold value (10 for DEF, 12 for MID), or null.
+   * @returns The threshold (10 for DEF, 12 for MID/FWD), or null.
    */
   private getDefensiveContributionThreshold(position: string): number | null {
     if (position === Position.DEF) return 10;
-    if (position === Position.MID) return 12;
+    if (position === Position.MID || position === Position.FWD) return 12;
     return null;
   }
 

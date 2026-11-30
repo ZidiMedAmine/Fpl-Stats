@@ -357,6 +357,10 @@
 .transfer-negative { color: #c62828; }
 .transfer-positive { color: #2e7d32; }
 
+/* ── vs-average stat colours ────────────────────────────────────── */
+.weekly-stat-value.avg-above { color: #2e7d32 !important; }
+.weekly-stat-value.avg-below { color: #c62828 !important; }
+
 /* ── Transfer chart legend ──────────────────────────────────────── */
 .transfer-legend {
   display: flex;
