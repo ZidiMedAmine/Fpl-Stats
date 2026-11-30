@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { DreamTeam, DreamTeamPlayer, DreamTeamResult } from '../../../core/models/dream-team.model';
 import { Player, Position } from '../../../core/models/player.model';
 
@@ -15,11 +15,19 @@ interface ComparisonPlayer {
   code: number;
 }
 
+/**
+ * How the user relates to a dream XI player:
+ * `owned` = in the user's squad at the last gameweek, `missing` = not in it (never owned or since sold).
+ */
+type OwnershipStatus = 'owned' | 'missing';
+
 /** One row in a position section: left = user player, right = dream player. */
 interface ComparisonRow {
   userPlayer: ComparisonPlayer | null;
   dreamPlayer: ComparisonPlayer | null;
   isShared: boolean;
+  /** Ownership of the dream player on this row, null when the dream side is empty. */
+  dreamStatus: OwnershipStatus | null;
 }
 
 /** A grouped position section (GKP / DEF / MID / FWD) with its comparison rows. */
@@ -61,6 +69,12 @@ const FORMATIONS: Formation[] = [
   { key: '5-4-1', gkp: 1, def: 5, mid: 4, fwd: 1 },
 ];
 
+/** The comparison window: season total, last five gameweeks, or one chosen gameweek. */
+type ComparisonWindow = 'allTime' | 'last5Weeks' | 'gameWeek';
+
+/** Placeholder shown while a gameweek dream team is still loading. */
+const EMPTY_RESULT: DreamTeamResult = { formation: 'N/A', totalPoints: 0, players: [] };
+
 const POSITION_ORDER = [Position.GKP, Position.DEF, Position.MID, Position.FWD];
 
 const POSITION_LABELS: Record<string, string> = {
@@ -87,7 +101,19 @@ export class DreamTeamCompareComponent implements OnChanges {
   /** The current gameweek number, used to resolve the last-5-GW window. */
   @Input() currentGameWeek = 0;
 
-  activeWindow: 'allTime' | 'last5Weeks' = 'allTime';
+  /** The dream team of the selected gameweek, null until loaded by the parent. */
+  @Input() gameWeekDreamTeam: DreamTeamResult | null = null;
+
+  /** Emits the gameweek number whose dream team the parent should load. */
+  @Output() gameWeekSelected = new EventEmitter<number>();
+
+  activeWindow: ComparisonWindow = 'allTime';
+
+  /** The gameweek chosen in the gameweek window, 0 until first selected. */
+  selectedGameWeek = 0;
+
+  /** Finished gameweeks the user can pick, latest first. */
+  gameWeekOptions: number[] = [];
 
   activeResult!: DreamTeamResult;
   userXiResult!: UserXiResult;
@@ -96,9 +122,22 @@ export class DreamTeamCompareComponent implements OnChanges {
   gap = 0;
   gapPercent = 0;
 
+  /** FPL IDs of players in the user's squad at the last gameweek. */
+  private currentSquadIds = new Set<number>();
+
   /** @returns true when the last5Weeks window is selected. */
   get isLast5Weeks(): boolean {
     return this.activeWindow === 'last5Weeks';
+  }
+
+  /** @returns true when the single-gameweek window is selected. */
+  get isGameWeek(): boolean {
+    return this.activeWindow === 'gameWeek';
+  }
+
+  /** @returns true while the selected gameweek's dream team is still loading. */
+  get isGameWeekLoading(): boolean {
+    return this.isGameWeek && !this.gameWeekDreamTeam;
   }
 
   /**
@@ -106,17 +145,33 @@ export class DreamTeamCompareComponent implements OnChanges {
    */
   ngOnChanges(): void {
     if (!this.dreamTeam) return;
+    this.gameWeekOptions = Array.from({ length: this.currentGameWeek }, (_, index) => this.currentGameWeek - index);
     this.rebuildComparison();
   }
 
   /**
    * Switches the active window and rebuilds the comparison.
+   * Choosing the gameweek window defaults to the latest gameweek and asks the parent to load it.
    *
-   * @param selectedWindow - The window to activate: 'allTime' or 'last5Weeks'.
+   * @param selectedWindow - The window to activate.
    */
-  selectWindow(selectedWindow: 'allTime' | 'last5Weeks'): void {
+  selectWindow(selectedWindow: ComparisonWindow): void {
     this.activeWindow = selectedWindow;
+    if (selectedWindow === 'gameWeek') {
+      this.selectGameWeek(this.selectedGameWeek || this.currentGameWeek);
+    }
     this.rebuildComparison();
+  }
+
+  /**
+   * Picks the gameweek to compare and asks the parent to load its dream team.
+   * The comparison rebuilds when the loaded dream team arrives as an input.
+   *
+   * @param gameWeek - The finished gameweek number.
+   */
+  selectGameWeek(gameWeek: number): void {
+    this.selectedGameWeek = gameWeek;
+    this.gameWeekSelected.emit(gameWeek);
   }
 
   /** TrackBy for position sections, keyed by position string. */
@@ -133,10 +188,9 @@ export class DreamTeamCompareComponent implements OnChanges {
    * Resolves the active dream team result and user XI, then builds all comparison data.
    */
   private rebuildComparison(): void {
-    this.activeResult = this.activeWindow === 'allTime'
-      ? this.dreamTeam.allTime
-      : this.dreamTeam.last5Weeks;
+    this.activeResult = this.resolveActiveResult();
 
+    this.resolveOwnership();
     const candidates = this.buildCandidates();
     this.userXiResult = this.selectBestFormation(candidates);
     this.positionSections = this.buildPositionSections();
@@ -145,6 +199,52 @@ export class DreamTeamCompareComponent implements OnChanges {
     this.gapPercent = this.activeResult.totalPoints > 0
       ? Math.round((this.userXiResult.totalPoints / this.activeResult.totalPoints) * 100)
       : 0;
+  }
+
+  /**
+   * Picks the dream team result for the active window.
+   *
+   * @returns The dream result, or an empty placeholder while a gameweek result is loading.
+   */
+  private resolveActiveResult(): DreamTeamResult {
+    if (this.activeWindow === 'allTime') return this.dreamTeam.allTime;
+    if (this.activeWindow === 'last5Weeks') return this.dreamTeam.last5Weeks;
+    return this.gameWeekDreamTeam ?? EMPTY_RESULT;
+  }
+
+  /**
+   * Computes which players are in the user's squad at the reference gameweek:
+   * the selected gameweek in the gameweek window, otherwise the last gameweek.
+   */
+  private resolveOwnership(): void {
+    const referenceGameWeek = this.isGameWeek ? this.selectedGameWeek : this.currentGameWeek;
+    this.currentSquadIds = new Set(
+      this.userPlayers
+        .filter(player => player.performances.some(perf => perf.gameWeek === referenceGameWeek && perf.wasInMyTeam))
+        .map(player => player.fplId)
+    );
+  }
+
+  /**
+   * Whether a player can appear in the user's XI for the active window.
+   * The gameweek window only admits players who actually started in the selected gameweek.
+   *
+   * @param player - The user squad player.
+   * @returns True if the player is eligible.
+   */
+  private isEligibleForWindow(player: Player): boolean {
+    return player.performances.some(perf => perf.wasInMyTeam &&
+      (!this.isGameWeek || (perf.gameWeek === this.selectedGameWeek && perf.multiplier > 0)));
+  }
+
+  /**
+   * Classifies a player's ownership relative to the user's last-gameweek squad.
+   *
+   * @param fplId - The FPL ID of the player to classify.
+   * @returns `owned` if in the last-gameweek squad, otherwise `missing`.
+   */
+  private resolveOwnershipStatus(fplId: number): OwnershipStatus {
+    return this.currentSquadIds.has(fplId) ? 'owned' : 'missing';
   }
 
   /**
@@ -157,14 +257,11 @@ export class DreamTeamCompareComponent implements OnChanges {
   private buildCandidates(): Map<string, ComparisonPlayer[]> {
     const map = new Map<string, ComparisonPlayer[]>();
     const eligiblePlayers = this.userPlayers.filter(player =>
-      player.position !== Position.Manager &&
-      player.performances.some(perf => perf.wasInMyTeam)
+      player.position !== Position.Manager && this.isEligibleForWindow(player)
     );
 
     for (const player of eligiblePlayers) {
-      const displayPoints = this.activeWindow === 'allTime'
-        ? this.computeAllTimePointsForTeam(player)
-        : this.computeLast5GwPoints(player);
+      const displayPoints = this.computeWindowPoints(player);
 
       const candidate: ComparisonPlayer = {
         fplId: player.fplId,
@@ -188,6 +285,30 @@ export class DreamTeamCompareComponent implements OnChanges {
   }
 
   /**
+   * Computes the player's points for the active window.
+   *
+   * @param player - The user squad player.
+   * @returns All-time, last-5-gameweek or single-gameweek points while in the user's XI.
+   */
+  private computeWindowPoints(player: Player): number {
+    if (this.activeWindow === 'allTime') return this.computeAllTimePointsForTeam(player);
+    if (this.activeWindow === 'last5Weeks') return this.computeLast5GwPoints(player);
+    return this.computeSelectedGameWeekPoints(player);
+  }
+
+  /**
+   * Sums a player's raw points (excluding captaincy multiplier) in the selected gameweek while he started.
+   *
+   * @param player - The user squad player.
+   * @returns Points scored in the selected gameweek.
+   */
+  private computeSelectedGameWeekPoints(player: Player): number {
+    return player.performances
+      .filter(perf => perf.gameWeek === this.selectedGameWeek && perf.wasInMyTeam && perf.multiplier > 0)
+      .reduce((sum, perf) => sum + perf.points, 0);
+  }
+
+  /**
    * Sums a player's points across all gameweeks they were in the user's team.
    *
    * @param player - The user squad player.
@@ -195,7 +316,7 @@ export class DreamTeamCompareComponent implements OnChanges {
    */
   private computeAllTimePointsForTeam(player: Player): number {
     return player.performances
-      .filter(perf => perf.wasInMyTeam)
+      .filter(perf => perf.wasInMyTeam && perf.multiplier > 0)
       .reduce((sum, perf) => sum + perf.points, 0);
   }
 
@@ -206,9 +327,9 @@ export class DreamTeamCompareComponent implements OnChanges {
    * @returns Total points across last 5 GWs.
    */
   private computeLast5GwPoints(player: Player): number {
-    const windowStart = Math.max(1, this.currentGameWeek - 5);
+    const windowStart = Math.max(1, this.currentGameWeek - 4);
     return player.performances
-      .filter(perf => perf.gameWeek >= windowStart && perf.gameWeek <= this.currentGameWeek && perf.wasInMyTeam)
+      .filter(perf => perf.gameWeek >= windowStart && perf.gameWeek <= this.currentGameWeek && perf.wasInMyTeam && perf.multiplier > 0)
       .reduce((sum, perf) => sum + perf.points, 0);
   }
 
@@ -348,6 +469,7 @@ export class DreamTeamCompareComponent implements OnChanges {
           userPlayer: user,
           dreamPlayer: this.toDreamComparison(dream),
           isShared: true,
+          dreamStatus: this.resolveOwnershipStatus(dream.fplId),
         };
       });
   }
@@ -372,7 +494,8 @@ export class DreamTeamCompareComponent implements OnChanges {
       const dreamPlayerRaw = remainingDream[index] ?? null;
       const dreamPlayer = dreamPlayerRaw ? this.toDreamComparison(dreamPlayerRaw) : null;
 
-      rows.push({ userPlayer, dreamPlayer, isShared: false });
+      const dreamStatus = dreamPlayerRaw ? this.resolveOwnershipStatus(dreamPlayerRaw.fplId) : null;
+      rows.push({ userPlayer, dreamPlayer, isShared: false, dreamStatus });
     }
     return rows;
   }
@@ -396,17 +519,14 @@ export class DreamTeamCompareComponent implements OnChanges {
   }
 
   /**
-   * Counts how many of the user's XI players also appear in the dream XI.
+   * Counts how many dream XI players are in the user's last-gameweek squad.
    *
-   * @returns Number of shared players (0–11).
+   * @returns Number of currently owned dream players (0–11).
    */
   private computeOverlap(): number {
-    const dreamFplIds = new Set(this.activeResult.players.map(p => p.fplId));
-    let count = 0;
-    for (const players of this.userXiResult.playersByPosition.values()) {
-      count += players.filter(p => dreamFplIds.has(p.fplId)).length;
-    }
-    return count;
+    return this.activeResult.players
+      .filter(player => this.resolveOwnershipStatus(player.fplId) === 'owned')
+      .length;
   }
 
   /**

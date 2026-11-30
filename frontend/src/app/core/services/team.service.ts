@@ -5,7 +5,7 @@ import {map, shareReplay} from 'rxjs/operators';
 import {TeamChartData, UserTeamSummary} from '../models/UserInfo.model';
 import {CompareResult} from '../models/compare.model';
 import {TransferImpact} from '../models/transfer-impact.model';
-import {DreamTeam} from '../models/dream-team.model';
+import {DreamTeam, DreamTeamResult} from '../models/dream-team.model';
 import {environment} from '../../../environments/environment';
 
 /**
@@ -22,6 +22,7 @@ export class TeamService {
   private readonly chartDataCache = new Map<number, Observable<TeamChartData>>();
   private readonly compareCache = new Map<string, Observable<CompareResult>>();
   private dreamTeamCache: Observable<DreamTeam> | null = null;
+  private readonly gameWeekDreamTeamCache = new Map<number, Observable<DreamTeamResult>>();
 
   constructor(private readonly http: HttpClient) {}
 
@@ -94,6 +95,22 @@ export class TeamService {
       this.dreamTeamCache = this.http.get<DreamTeam>(`${this.apiUrl}/dream-team`).pipe(shareReplay(1));
     }
     return this.dreamTeamCache;
+  }
+
+  /**
+   * Returns the dream team for a single finished gameweek.
+   * Results are cached per gameweek number.
+   *
+   * @param gameWeek - The finished gameweek number.
+   * @returns An observable emitting the {@link DreamTeamResult} for that gameweek.
+   */
+  getGameWeekDreamTeam(gameWeek: number): Observable<DreamTeamResult> {
+    if (!this.gameWeekDreamTeamCache.has(gameWeek)) {
+      this.gameWeekDreamTeamCache.set(gameWeek,
+        this.http.get<DreamTeamResult>(`${this.apiUrl}/dream-team/${gameWeek}`).pipe(shareReplay(1))
+      );
+    }
+    return this.gameWeekDreamTeamCache.get(gameWeek)!;
   }
 
   /**
