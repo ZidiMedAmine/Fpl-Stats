@@ -394,3 +394,51 @@ table {
   gap: 2px;
 }
 
+// ── Sold / ex-squad player styles ────────────────────────────────────
+
+.sold-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #f0eff4;
+  color: #aaa;
+  margin-left: 6px;
+  vertical-align: middle;
+  text-transform: uppercase;
+}
+
+.player-name-cell {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.player-row--sold {
+  background-color: rgba(0, 0, 0, 0.02);
+
+  .player-photo {
+    opacity: 0.45;
+  }
+
+  .total-cell {
+    color: var(--color-text-muted);
+  }
+}
+
+.player-card--sold {
+  background: rgba(0, 0, 0, 0.02);
+
+  .card-photo {
+    opacity: 0.45;
+  }
+
+  .card-name,
+  .card-meta,
+  .card-total {
+    color: var(--color-text-muted);
+  }
+}
+

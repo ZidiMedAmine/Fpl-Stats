@@ -120,3 +120,21 @@ app-root {
   height: 3rem; !* h-12 = 3rem *!
   width: 100%;
 }*/
+
+/* Compact option list for the dream team gameweek select (panel renders in the overlay, outside component styles). */
+.gameweek-select-panel {
+  --mat-option-label-text-size: 12px;
+  --mat-option-label-text-line-height: 18px;
+  --mat-option-label-text-weight: 600;
+  --mat-option-min-height: 32px;
+  min-width: 104px;
+}
+
+.gameweek-select-panel .mat-mdc-option {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.gameweek-select-panel .mdc-list-item__primary-text {
+  white-space: nowrap;
+}

@@ -7,7 +7,7 @@ import { switchMap, takeUntil } from 'rxjs/operators';
 import { GameWeekPerformance } from '../../../core/models/game-week-performance.model';
 import { TeamChartData, UserInfo, UserTeamSummary } from '../../../core/models/UserInfo.model';
 import { TransferImpact } from '../../../core/models/transfer-impact.model';
-import { DreamTeam } from '../../../core/models/dream-team.model';
+import { DreamTeam, DreamTeamResult } from '../../../core/models/dream-team.model';
 import { PlayerDetailsComponent } from '../player-details/player-details.component';
 import { ComparePlayersComponent } from '../../compare-players/compare-players.component';
 import { CompareTeamsComponent } from '../../compare-teams/compare-teams.component';
@@ -27,6 +27,8 @@ export class TeamPlayersComponent implements OnInit, OnDestroy {
   isDreamTeamLoading = false;
   isChartDataLoading = false;
   dreamTeam: DreamTeam | null = null;
+  gameWeekDreamTeam: DreamTeamResult | null = null;
+  private requestedGameWeek = 0;
   showOwnedOnly = false;
   selectedTabIndex = 0;
   isLoading = true;
@@ -52,6 +54,18 @@ export class TeamPlayersComponent implements OnInit, OnDestroy {
     return this.players.filter(player =>
       player.performances.some(performance => performance.gameWeek === currentGw)
     );
+  }
+
+  /**
+   * Returns true if the player has a performance record for the current gameweek,
+   * meaning they are still part of the active squad.
+   *
+   * @param player - The player to check.
+   * @returns Whether the player is in the current gameweek squad.
+   */
+  public isPlayerInCurrentSquad(player: Player): boolean {
+    const currentGw = this.user?.currentGameWeek ?? 0;
+    return player.performances.some(performance => performance.gameWeek === currentGw);
   }
 
   constructor(
@@ -190,6 +204,31 @@ export class TeamPlayersComponent implements OnInit, OnDestroy {
       data: { team1Id: this.user?.fplTeamId },
       panelClass: 'custom-dialog-container',
       autoFocus: false,
+    });
+  }
+
+  /**
+   * Loads the dream team for the gameweek picked in the compare tab.
+   * Responses for a gameweek that is no longer the latest request are ignored.
+   *
+   * @param gameWeek - The finished gameweek to load.
+   */
+  onGameWeekSelected(gameWeek: number): void {
+    this.requestedGameWeek = gameWeek;
+    this.gameWeekDreamTeam = null;
+    this.cdr.markForCheck();
+    this.teamService.getGameWeekDreamTeam(gameWeek).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (gameWeekDreamTeam) => {
+        if (this.requestedGameWeek !== gameWeek) return;
+        this.gameWeekDreamTeam = gameWeekDreamTeam;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.snackBar.open('Failed to load gameweek dream team.', 'Dismiss', {
+          duration: 5000,
+          panelClass: 'error-snackbar',
+        });
+      }
     });
   }
 
