@@ -6,6 +6,7 @@ import com.fpl.stats.services.TransferImpactService;
 import com.fpl.stats.services.UserInfoService;
 import com.fpl.stats.services.dto.CompareDto;
 import com.fpl.stats.services.dto.DreamTeamDto;
+import com.fpl.stats.services.dto.DreamTeamResultDto;
 import com.fpl.stats.services.dto.PlayerDetailDto;
 import com.fpl.stats.services.dto.PlayerSummaryDto;
 import com.fpl.stats.services.dto.TeamChartDataDto;
@@ -164,5 +165,17 @@ public class FplController {
     public ResponseEntity<DreamTeamDto> getDreamTeam() {
         DreamTeamDto dreamTeamDto = dreamTeamService.getDreamTeam();
         return ResponseEntity.ok().cacheControl(PLAYER_CACHE_CONTROL).body(dreamTeamDto);
+    }
+
+    /**
+     * Returns the dream team for a single finished gameweek.
+     *
+     * @param gameWeek the gameweek number
+     * @return 200 with the best XI for that gameweek, or 400 if the gameweek is not finished
+     */
+    @GetMapping("/dream-team/{gameWeek}")
+    public ResponseEntity<DreamTeamResultDto> getGameWeekDreamTeam(@PathVariable int gameWeek) {
+        DreamTeamResultDto gameWeekDreamTeam = dreamTeamService.getGameWeekDreamTeam(gameWeek);
+        return ResponseEntity.ok().cacheControl(PLAYER_CACHE_CONTROL).body(gameWeekDreamTeam);
     }
 }

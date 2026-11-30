@@ -1,5 +1,6 @@
 package com.fpl.stats.services.impl;
 
+import com.fpl.stats.domain.GameWeek;
 import com.fpl.stats.domain.Player;
 import com.fpl.stats.repository.GameWeekRepository;
 import com.fpl.stats.repository.PlayerHistoryRepository;
@@ -10,8 +11,10 @@ import com.fpl.stats.services.dto.DreamTeamPlayerDto;
 import com.fpl.stats.services.dto.DreamTeamResultDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,6 +81,21 @@ public class DreamTeamServiceImpl implements DreamTeamService {
         dreamTeamDto.setAllTime(buildAllTimeDreamTeam());
         dreamTeamDto.setLast5Weeks(buildLast5WeeksDreamTeam());
         return dreamTeamDto;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public DreamTeamResultDto getGameWeekDreamTeam(int gameWeek) {
+        int lastFinished = gameWeekRepository.findByIsPreviousTrue()
+            .map(GameWeek::getGameWeekNumber)
+            .orElse(0);
+        if (gameWeek < 1 || gameWeek > lastFinished) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Gameweek " + gameWeek + " is not finished yet");
+        }
+        log.debug("Building dream team for GW {}", gameWeek);
+        List<Object[]> rows = playerHistoryRepository.findPlayerPointsSumForGameWeeks(List.of(gameWeek));
+        return selectBestFormation(groupByPositionAndLimit(rows));
     }
 
     /**
