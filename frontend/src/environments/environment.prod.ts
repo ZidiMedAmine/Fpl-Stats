@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://fpl-stats-6zlu.onrender.com/api'
+  apiBaseUrl: '__API_BASE_URL__'
 };
 
