@@ -57,10 +57,13 @@
       <!-- Mobile card list (< 600px) -->
       <div class="mobile-card-list" *ngIf="!isChartDataLoading">
         <ng-container *ngFor="let player of players; trackBy: trackByPlayerCode">
-          <div class="player-card">
+          <div class="player-card" [class.player-card--sold]="!isPlayerInCurrentSquad(player)">
             <img [appPlayerImage]="player.code" [alt]="player.name" class="card-photo">
             <div class="card-body">
-              <div class="card-name">{{ player.name }}</div>
+              <div class="card-name">
+                {{ player.name }}
+                <span class="sold-badge" *ngIf="!isPlayerInCurrentSquad(player)">SOLD</span>
+              </div>
               <div class="card-meta">{{ player.position }} · {{ player.teamName }}</div>
             </div>
             <div class="card-stats">
@@ -94,14 +97,19 @@
             <ng-container matColumnDef="photo">
               <th mat-header-cell *matHeaderCellDef></th>
               <td mat-cell *matCellDef="let player">
-                <img [appPlayerImage]="player.code" alt="{{player.name}}" class="player-photo player-photo--clickable"
-                     (click)="openPlayerDetails(player)" [attr.aria-label]="'View details for ' + player.name">
+                <img class="player-photo player-photo--clickable" [appPlayerImage]="player.code" alt="{{player.name}}"
+                     (click)="openPlayerDetails(player)" (keydown)="openPlayerDetails(player)" [attr.aria-label]="'View details for ' + player.name">
               </td>
             </ng-container>
 
             <ng-container matColumnDef="name">
               <th mat-header-cell *matHeaderCellDef>Player</th>
-              <td mat-cell *matCellDef="let player">{{ player.name }}</td>
+              <td mat-cell *matCellDef="let player">
+                <span class="player-name-cell">
+                  {{ player.name }}
+                  <span class="sold-badge" *ngIf="!isPlayerInCurrentSquad(player)">SOLD</span>
+                </span>
+              </td>
             </ng-container>
 
             <ng-container matColumnDef="position">
@@ -165,7 +173,8 @@
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+                [class.player-row--sold]="!isPlayerInCurrentSquad(row)"></tr>
           </table>
         </div>
       </div>
@@ -179,7 +188,9 @@
           *ngIf="dreamTeam"
           [dreamTeam]="dreamTeam"
           [userPlayers]="players"
-          [currentGameWeek]="user.currentGameWeek">
+          [currentGameWeek]="user.currentGameWeek"
+          [gameWeekDreamTeam]="gameWeekDreamTeam"
+          (gameWeekSelected)="onGameWeekSelected($event)">
         </app-dream-team-compare>
         <app-loading-overlay *ngIf="isDreamTeamLoading" message="Loading dream team…"></app-loading-overlay>
       </div>

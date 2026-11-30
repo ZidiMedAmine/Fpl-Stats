@@ -14,6 +14,8 @@ import {MatDialogModule} from "@angular/material/dialog";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {MatSnackBarModule} from "@angular/material/snack-bar";
 import {MatTabsModule} from "@angular/material/tabs";
+import {MatSelectModule} from "@angular/material/select";
+import {MatFormFieldModule} from "@angular/material/form-field";
 import { PerformanceChartsComponent } from './performance-charts/performance-charts.component';
 import { DreamTeamCompareComponent } from './dream-team-compare/dream-team-compare.component';
 import {BaseChartDirective} from "ng2-charts";
@@ -33,6 +35,8 @@ import {CompareTeamsModule} from "../compare-teams/compare-teams.module";
     MatToolbarModule,
     MatProgressSpinnerModule,
     MatTabsModule,
+    MatSelectModule,
+    MatFormFieldModule,
     TeamPlayersRoutingModule,
     MatIconModule,
     MatButtonModule,

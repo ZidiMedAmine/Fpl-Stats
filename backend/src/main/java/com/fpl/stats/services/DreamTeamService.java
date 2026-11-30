@@ -1,6 +1,7 @@
 package com.fpl.stats.services;
 
 import com.fpl.stats.services.dto.DreamTeamDto;
+import com.fpl.stats.services.dto.DreamTeamResultDto;
 
 /**
  * Service for computing FPL dream team lineups.
@@ -18,4 +19,14 @@ public interface DreamTeamService {
      * @return dream team DTO containing both lineups
      */
     DreamTeamDto getDreamTeam();
+
+    /**
+     * Returns the dream team for a single finished gameweek, using the formation
+     * that yields the highest combined player points in that gameweek.
+     *
+     * @param gameWeek the gameweek number, between 1 and the last finished gameweek
+     * @return the best XI for that gameweek
+     * @throws org.springframework.web.server.ResponseStatusException with 400 if the gameweek is not finished
+     */
+    DreamTeamResultDto getGameWeekDreamTeam(int gameWeek);
 }
