@@ -1,0 +1,34 @@
+# FPL Stats - PostgreSQL (Dokploy compose service)
+# Set in Dokploy > Environment:  FPL_POSTGRES_PASSWORD=<strong password>
+# No host port is published, so it cannot clash with pingtaxi-postgres (127.0.0.1:5432).
+# Apps reach it on dokploy-network at: fplstats-postgres:5432
+# For admin access via SSH tunnel, uncomment ports (5433, NOT 5432).
+name: fplstats-postgres
+services:
+  postgresql:
+    image: postgres:17.4
+    restart: unless-stopped
+    # ports:
+    #   - '127.0.0.1:5433:5432'
+    environment:
+      - POSTGRES_USER=FplStatsApp
+      - POSTGRES_PASSWORD=${FPL_POSTGRES_PASSWORD}
+      - POSTGRES_DB=FplStatsApp
+    volumes:
+      - fpl_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U FplStatsApp -d FplStatsApp']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      dokploy-network:
+        aliases:
+          - fplstats-postgres
+
+volumes:
+  fpl_pg_data:
+
+networks:
+  dokploy-network:
+    external: true
